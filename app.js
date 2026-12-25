@@ -1,5 +1,5 @@
 const outline="<h2>课程总大纲</h2><p>学情：小学 3–6 年级，零编程基础。20 余人，三人一组，主讲一人、助教一人。三节课各 150 分钟，含 10 分钟休息，共 7.5 小时。使用 Microsoft MakeCode、micro:bit V2 和搭载 Super:bit 2.0 的亚博 Superkit。</p><h2>第 1 课｜基础编程</h2><p>开场展示最终的 Superkit 小车 v2.0。请孩子看它沿黑线走、遇障停车、换灯色，以及在模拟基地舱停稳后读温湿度。样车实测前，用成品示意和离线网页说明这些动作。「如果咱们也要做这台车，需要怎么做呢」</p><p>15  分钟　 看最终成品。 请学生指出两只车轮、车头探头、车底巡线探头和车尾温湿度模块。用「这些都是什么，有什么作用」引出这一课。 </p><p>25  分钟　 认识 MakeCode、模拟器和点阵。 投影打开编辑器，指认积木区、程序区和模拟器。对照手里的 micro:bit，认识 A、B 键和 5×5 点阵。演示「当按下 A，显示图案」，请学生指出按键、程序指令和点阵反馈。 </p><p>25  分钟　 认识事件、顺序、循环和条件。 打开「顺序和循环」网页，跟着流程图看倒数和闪灯，解释程序从哪儿开始、哪几步会重复。用一句「如果前面太近，就停车」引出条件判断。主讲展示对应代码，学生观察、预测和解释。 </p><p>10  分钟　 休息。 </p><p>10  分钟　 光线感知｜自动夜灯。 用「光线和条件」网页拖动亮度，再遮住 micro:bit 比较读数。看代码里的「读取光线」「如果小于设定值，就显示月亮」。它是板载功能，直接使用。 </p><p>7  分钟　 加速度计｜手机横竖屏。 展示「当向左倾斜／向右倾斜」的积木，转动实体板，大家看点阵箭头怎么变。它是板载功能，直接使用。 </p><p>7  分钟　 指南针｜户外找方向。 展示「读取指南针方向」积木。缓慢转动课前校准好的板子，看朝向读数变化。它是板载功能，直接使用。 </p><p>6  分钟　 麦克风｜声控灯。 对照安静和拍手两种情况，看「读取声音大小」「如果声音够大，就亮灯」如何关联到点阵反馈。它是板载功能，直接使用。 </p><p>15  分钟　 超声波｜倒车雷达。 看实物上的两个探头，讲发声和听回音能帮车估算距离。接口卡指明 TRIG 接 P1、ECHO 接 P2。打开「距离和动作」网页，对照近障、远处有回音和没收到回音，找到代码中「读距离」和「满足停车条件」的积木。 </p><p>10  分钟　 双路巡线｜沿地面标线走的搬运车。 看黑胶带和白底如何给左右探头不同读数，展示代码怎样分别读两个探头。指认左接 P13、右接 P14。让孩子猜车偏离标线时，程序可以怎么调整左右轮。 </p><p>10  分钟　 温湿度｜家用温湿度计。 看 DHT11 实物和示例读数，分清温度与相对湿度。指认数据接 P0，展示「读取温度／湿度」代码。说明小车停在模拟基地舱再读取这两个数。 </p><p>10  分钟　 回看最终小车。 请学生各挑一个动作，说明「用哪个传感器，接哪个口，程序拿到数据后做什么」。板载功能说清直接使用。下节课从搭车和让它遇障停车开始。 </p><p>第一课以主讲演示、全班观察和预测为主。课件展示对应的 MakeCode 方块。</p><h2>第 2 课｜正式搭建 · 小车 v1.0</h2><p>「上节课我们认识了 MakeCode、点阵和传感器。这节课拿上积木和电机，正式把小车搭出来。」</p><p>15  分钟　 看 Superkit 爆炸视图，找到积木底架、左右轮、电机和车头探头。主讲把正在讲的零件举起来，让学生对照图认一遍。 </p><p>45  分钟　 三人分工搭车架、组轮轴、装电机，固定主控和车头超声波探头。用手转转车轮，看看有没有蹭到车架。 </p><p>10  分钟　 休息。 </p><p>20  分钟　 照接口卡插 M1、M2 和超声波。后通电架空检查车轮方向。用纸板演示近、远读数。 </p><p>35  分钟　 在 MakeCode 写出「按 A 出发」「一直量距离」「太近或测不到就停车」。低速试跑。 </p><p>25  分钟　 各组演示 v1.0，把卡轮、探头歪了或停得太晚的问题处理好。把程序存成「组名-v1.0」，给小车贴上组名，留到下一课。 </p><p>下课过关　能按 A 低速出发，遇到近障或读不到有效距离会停车。</p><h2>第 3 课｜升级小车 · 小车 v2.0 与自主发挥</h2><p>「上节课小车已经能跑能动。这节课我们继续升级。」</p><p>阶段  分钟　 分钟 　 课堂活动 </p><p>升级 v2.0  分钟　 10 　 取出小车，复查 v1.0 的出发和停车。复制一份程序，命名为 v2.0。 </p><p>升级 v2.0  分钟　 30 　 巡线。 用双路探头看黑线和白底，知道偏离路线后怎样调整左右轮。低速沿线跑，在路上放纸板，确认超声波会让车优先停车。 </p><p>升级 v2.0  分钟　 15 　 RGB 灯光。 让行驶和停车显示不同颜色。让同伴只看灯色，猜车正在做什么。 </p><p>升级 v2.0  分钟　 20 　 温湿度。 模拟小车到达基地舱，停车后按 B，读出温度和相对湿度。器材不足时按组轮用。 </p><p>休息  分钟　 10 　 </p><p>自主发挥  分钟　 45 　 用 10 分钟商量任务、要怎么做。用 25 分钟改一处并测试，用最后 10 分钟整理程序。 </p><p>展示  分钟　 20 　 各组轮流跑给同伴看，汇报自己做了什么。 </p><p>自主任务可以是「钻进暗区开车灯」「到基地舱后换灯色并播报温湿度」「过弯时调慢一点」。可以由教师提供思路，也可以由小组自己出，与小车无关。</p>"
-const isInvite=/[&#]type=(invite|recovery)(&|$)/.test(location.hash)
+let isInvite=/[&#]type=(invite|recovery)(&|$)/.test(location.hash)
 const el=id=>document.getElementById(id),main=el('main'),auth=el('auth'),db=supabase.createClient('https://jxccyjjnuhldjmmuducf.supabase.co','sb_publishable_7r6m4MS_LG03ty-PdTW2LA_5LBLsjcO',{auth:{storageKey:'doublelee-rover'}})
 const esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const lessons=['基础编程','小车 v1.0','小车 v2.0'],missions=[
@@ -120,4 +120,31 @@ function patchGuide(s){
  .replace('i===0&&[7,8,9].includes(p.id)?','(i===0&&[7,8,9].includes(p.id)||i===3&&p.id===8)?')
  .replace('function answer(p){',()=> 'function answer(p){if(p.id===8)return '+JSON.stringify(fixes)+';')
  .replace('function extensionGuide(id){',()=> 'function extensionGuide(id){if(id===9)return '+JSON.stringify(guide)+';')
+}
+
+const pwBox=el('passwordBox'),pwForm=el('passwordForm'),pwStatus=el('passwordMsg')
+pwBox.addEventListener('close',()=>{pwForm.reset();pwStatus.textContent=''})
+pwBox.addEventListener('cancel',e=>{if(pwForm.querySelector('button').disabled)e.preventDefault()})
+pwForm.onsubmit=async e=>{
+ e.preventDefault()
+ const btn=pwForm.querySelector('button')
+ if(btn.disabled)return
+ if(!admin||!user){pwStatus.textContent='请重新登录管理员账号。';return}
+ btn.disabled=true
+ pwStatus.textContent='正在保存…'
+ try{
+  const {data,error}=await db.auth.updateUser({password:el('newPassword').value,data:{password_ready:true}})
+  if(error){
+   pwStatus.textContent=({same_password:'请使用与当前密码不同的新密码。',weak_password:'密码强度不足，请组合使用字母、数字和符号。',reauthentication_needed:'请重新登录管理员账号后再修改。'})[error.code]||'没有保存成功，请检查登录状态后重试。'
+   return
+  }
+  if(!data?.user?.user_metadata?.password_ready){pwStatus.textContent='未能确认保存结果，请刷新后重试。';return}
+  user=data.user
+  isInvite=false
+  pwBox.close()
+  history.replaceState(null,'',location.pathname+'#home')
+  render()
+  window.scrollTo(0,0)
+ }catch{pwStatus.textContent='网络连接异常，未能确认保存结果，请稍后重试。'}
+ finally{btn.disabled=false}
 }
