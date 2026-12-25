@@ -1,4 +1,4 @@
-const el=id=>document.getElementById(id),main=el('main'),auth=el('auth'),db=supabase.createClient('https://txvcpuusjwkmgjanhqlc.supabase.co','sb_publishable_yQW2hR3tAKxzzyvlQl8X0A_DL3Q_g3U',{auth:{storageKey:'doublelee-rover'}})
+const el=id=>document.getElementById(id),main=el('main'),auth=el('auth'),db=supabase.createClient('https://jxccyjjnuhldjmmuducf.supabase.co','sb_publishable_7r6m4MS_LG03ty-PdTW2LA_5LBLsjcO',{auth:{storageKey:'doublelee-rover'}})
 const esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const lessons=['基础编程','小车 v1.0','小车 v2.0'],missions=[
 ['让夜灯自己开关','光线值低于 60 时显示月亮，达到 60 时清屏。','画三块点阵，分别标上 59、60、61。哪一块会出现月亮？','只有 59。把门槛改成 61 后，60 也会显示月亮。'],
@@ -9,7 +9,7 @@ const paths=['M3 5Q8 3 12 6Q16 3 21 5V20Q16 18 12 21Q8 18 3 20Z M12 6V21','M9 15
 const home='<div class="home"><div class="en">PLANETARY ROVER</div><h1>星球探测车</h1><p class="tag">开启你的星际探索之旅</p><div class="cards">'+['课前','课中','课后'].map((t,j)=>'<a class="card" style="--t:'+['#8ef2e1','#98caff','#d1b6ff'][j]+'" href="#'+['before','during','after'][j]+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[j]+'"/></svg><i>0'+(j+1)+'</i><b>'+t+'</b><span>'+['教师备课','课堂教学','学生任务与教师交流'][j]+'</span><em>↗</em></a>').join('')+'</div></div>'
 const back='<a class="back" href="#home">← 课程首页</a>'
 function sign(to){target=to||location.hash.slice(1)||'home';mode(false);auth.showModal()}
-function mode(b){signup=b;el('who').style.display=b?'block':'none';el('who').hidden=!b;el('nick').required=b;el('pass').minLength=b?8:1;el('pass').autocomplete=b?'new-password':'current-password';el('title').textContent=b?'注册教师账号':'教师登录';el('toggle').textContent=b?'已有账号，登录':'注册教师账号';el('send').textContent=b?'注册':'登录';el('notice').textContent=b?'请使用至少 8 位密码。':''}
+function mode(b){signup=b;el('who').style.display=b?'block':'none';el('who').hidden=!b;el('nick').required=b;el('pass').minLength=b?8:1;el('pass').autocomplete=b?'new-password':'current-password';el('title').textContent=b?'注册教师账号':'教师登录';el('toggle').textContent=b?'已有账号，登录':'注册教师账号';el('send').textContent=b?'注册':'登录';el('notice').textContent=b?'请使用至少 8 位密码。当前仅支持项目成员邮箱验证，其他教师注册待开放。':''}
 el('toggle').onclick=()=>mode(!signup)
 auth.onclose=()=>{el('pass').value='';if(!user&&!['after','home',''].includes(location.hash.slice(1)))location.hash='home'}
 el('login').onsubmit=async e=>{
@@ -17,8 +17,8 @@ e.preventDefault();const credentials={email:el('mail').value.trim(),password:el(
 if(signup&&!el('nick').value.trim())return
 el('send').disabled=true;el('notice').textContent='请稍候…'
 try{
-const {data,error}=signup?await db.auth.signUp({...credentials,options:{data:{teacher_name:el('nick').value.trim()},emailRedirectTo:location.origin+'/'}}):await db.auth.signInWithPassword(credentials)
-if(error){el('notice').textContent=error.status===429?'操作频繁，请稍后重试。':signup?'注册未完成，请检查邮箱和密码，或稍后重试。':'登录失败，请检查账号、密码和邮箱验证状态。';return}
+const {data,error}=signup?await db.auth.signUp({...credentials,options:{data:{teacher_name:el('nick').value.trim()},emailRedirectTo:'https://doublelee.cn/'}}):await db.auth.signInWithPassword(credentials)
+if(error){el('notice').textContent=error.status===429?'操作频繁，请稍后重试。':signup?'未完成注册。请确认邮箱能接收验证邮件，已有账号请登录。':'登录失败，请检查账号、密码和邮箱验证状态。';return}
 if(!data.session){mode(false);el('notice').textContent='新用户请查收验证邮件，验证后再登录。已有账号可直接登录。';return}
 user=data.user;auth.close();location.hash=target;refresh()
 }finally{el('send').disabled=false}}
@@ -42,7 +42,7 @@ let blob=URL.createObjectURL(data.slice(0,data.size,file.endsWith('.html')?'text
 if(save){let a=document.createElement('a');a.href=blob;a.download='第一课详细教案.pdf';a.click();setTimeout(()=>URL.revokeObjectURL(blob),60000);return}
 url=blob;el('view').hidden=false;el('caption').textContent={'class.html':'互动课堂','plan.pdf':'详细教案','prep.html':'教师指引'}[file];document.querySelector('iframe').src=url}
 function render(){
-turn++;clearView();let page=location.hash.slice(1)||'home'
+turn++;clearView();let page=location.hash.slice(1)||'home';if(page.startsWith('project=')||page.startsWith('lesson='))page='prep'
 if(page==='home'){main.innerHTML=home;return}
 if(page==='after'){after();return}
 if(!user){main.innerHTML=home;sign(page);return}
