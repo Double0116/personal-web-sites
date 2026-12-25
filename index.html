@@ -440,6 +440,18 @@ dialog::backdrop{background:#061d36a6;backdrop-filter:blur(5px)}
 #prep .photoSwitch>[data-photo]:hover{background:#006d65;color:white}
 #prep .photoView figcaption{display:none}
 #prep .photoView .trackImage img{height:clamp(220px,30vw,370px);width:auto;max-width:100%}
+</style><style>
+#prep .classHub{margin:20px 0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+#prep .classHub section{width:100%;min-width:0;max-width:none;margin:0;box-sizing:border-box;background:white;border:1px solid #c9dfe1;border-radius:16px;padding:21px 22px;display:flex;flex-direction:column;gap:12px;box-shadow:0 5px 16px #0c434705}
+#prep .classHub h2{display:flex;align-items:center;gap:12px;font-size:20px;margin:0;color:#123350}
+.classHub h2 svg{width:38px;height:38px;box-sizing:border-box;padding:8px;stroke:#007369;background:#e2f5ef;border-radius:11px}
+#prep .classHub p{font-size:15px;margin:0;color:#4a6478;flex:1}
+.classHub div{display:flex;align-items:center;gap:18px;min-height:40px;flex-wrap:wrap}
+#prep .classHub a{color:#006c63;text-decoration:none;font-size:15px;font-weight:650}
+#prep .classHub a:first-child{border-radius:9px;padding:9px 16px;background:#00766b;color:white}
+#prep .classHub a:hover{text-decoration:underline}
+#prep .classHub span{font-size:14px;color:#54687b}
+@media(max-width:830px){#prep .classHub{grid-template-columns:1fr;gap:10px}#prep .classHub section{padding:15px;gap:8px}}
 </style></head><body><div id="paper"><section id="p1"><main><header><a href="#p1"><i></i>星球探测车　/　教师操作手册</a><span>01　/　开始之前</span></header>
 <h1>第一次用课程程序，选哪个文件？</h1><div class="intro">先找文件名末尾是 .hex 的那一份。用它就能看积木、改程序，也能让板子运行。</div>
 <div class="flow">解压程序包 <span>→</span> 打开积木 <span>→</span> 电脑试按 <span>→</span> 配对烧录 <span>→</span> 改图另存</div>
@@ -1029,7 +1041,7 @@ document.addEventListener('input',e=>{
 })
 
 function intro(){let {lesson}=route();const group=projects.filter(p=>p.lesson===lesson);const names=['从按键、点阵到传感器读数','先确认轮向，再验证遇障停车','在同一辆车上完成三项验证'];
-return '<div class="courseTabs">'+lessons.map((title,i)=>'<button data-prep="lesson" data-value="'+(i+1)+'" aria-pressed="'+(lesson===i+1)+'"><small>第 '+(i+1)+' 课</small><b>'+title+'</b><span>'+names[i]+'</span></button>').join('')+'</div>'+(lesson===1?'<div class="firstLesson"><div class="practiceStart">'+button('example','初次练习 上传程序与烧录','primary')+'</div><div class="topics">'+group.map(p=>p.id).map(i=>button('learn',projects[i].file.replace('-', '　'),'minor',i)).join('')+button('power','11　舵机和电机','minor')+'</div><div class="guideLink">'+button('switchPage','课堂上怎么快速换程序？ →','minor')+'</div></div>':'<div class="catalogTitle"><h2>选择程序</h2><small>'+group.length+' 个项目</small></div><div class="catalog">'+group.map(p=>{
+return '<div class="courseTabs">'+lessons.map((title,i)=>'<button data-prep="lesson" data-value="'+(i+1)+'" aria-pressed="'+(lesson===i+1)+'"><small>第 '+(i+1)+' 课</small><b>'+title+'</b><span>'+names[i]+'</span></button>').join('')+'</div>'+(lesson===1?'<div class="classHub" aria-label="第一课课堂资源"><section><h2><svg aria-hidden="true" viewBox="0 0 24 24" stroke-width="1.7" fill="none" stroke-linejoin="round" stroke-linecap="round"><path d="M5 2h10l4 4v16H5z M14 2v6h5 M9 12h6 M9 16h6"/></svg>详细教案</h2><p>150 分钟 · 教学流程与教师讲稿</p><div><a target="_blank" rel="noopener" href="lesson1/plan.pdf">在线阅读 ↗</a><a href="lesson1/plan.pdf" download="第一课详细教案.pdf">↓ 下载 PDF</a></div></section><section><h2><svg aria-hidden="true" viewBox="0 0 24 24" stroke-width="1.7" fill="none" stroke-linejoin="round" stroke-linecap="round"><path d="M2 4h20v13H2z M12 17v5 M7 22l5-5 5 5 M9 8l6 3-6 3z"/></svg>课堂 PPT</h2><p>课堂投影与讲解</p><div><span>课件 PDF 待补充</span></div></section><section><h2><svg aria-hidden="true" viewBox="0 0 24 24" stroke-width="1.7" fill="none" stroke-linejoin="round" stroke-linecap="round"><path d="M2 4h20v13H2z M8 21h8 M12 17v4 M8 10h8 M12 6v8"/></svg>互动网页</h2><p>13 个环节 · 动手实验与小组挑战</p><div><a href="lesson1/" target="_blank" rel="noopener">进入课堂 ↗</a><span>PDF 待补充</span></div></section></div><div class="firstLesson"><div class="practiceStart">'+button('example','初次练习 上传程序与烧录','primary')+'</div><div class="topics">'+group.map(p=>p.id).map(i=>button('learn',projects[i].file.replace('-', '　'),'minor',i)).join('')+button('power','11　舵机和电机','minor')+'</div><div class="guideLink">'+button('switchPage','课堂上怎么快速换程序？ →','minor')+'</div></div>':'<div class="catalogTitle"><h2>选择程序</h2><small>'+group.length+' 个项目</small></div><div class="catalog">'+group.map(p=>{
  const r=records[p.id];const status=r?(r.finished?'已完成 · 复习':'继续 · '+(r.step===0.5?'认识硬件':r.step===4.5?'本程序知识点':stages[r.step])):'开始备课';
  return '<button data-prep="open" data-value="'+p.id+'"><span class="serial">'+p.file.slice(0,2)+'</span><span><b>'+p.title+'</b><small>'+p.goal+'</small></span><em>'+status+' ›</em></button>'}).join('')+'</div>')}
 function wiring(p){
