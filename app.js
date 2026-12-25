@@ -1,3 +1,4 @@
+const isInvite=/[&#]type=(invite|recovery)(&|$)/.test(location.hash)
 const el=id=>document.getElementById(id),main=el('main'),auth=el('auth'),db=supabase.createClient('https://jxccyjjnuhldjmmuducf.supabase.co','sb_publishable_7r6m4MS_LG03ty-PdTW2LA_5LBLsjcO',{auth:{storageKey:'doublelee-rover'}})
 const esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const lessons=['基础编程','小车 v1.0','小车 v2.0'],missions=[
@@ -9,17 +10,20 @@ const paths=['M3 5Q8 3 12 6Q16 3 21 5V20Q16 18 12 21Q8 18 3 20Z M12 6V21','M9 15
 const home='<div class="home"><div class="en">PLANETARY ROVER</div><h1>星球探测车</h1><p class="tag">开启你的星际探索之旅</p><div class="cards">'+['课前','课中','课后'].map((t,j)=>'<a class="card" style="--t:'+['#8ef2e1','#98caff','#d1b6ff'][j]+'" href="#'+['before','during','after'][j]+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[j]+'"/></svg><i>0'+(j+1)+'</i><b>'+t+'</b><span>'+['教师备课','课堂教学','学生任务与教师交流'][j]+'</span><em>↗</em></a>').join('')+'</div></div>'
 const back='<a class="back" href="#home">← 课程首页</a>'
 function sign(to){target=to||location.hash.slice(1)||'home';mode(false);auth.showModal()}
-function mode(b){signup=b;el('who').style.display=b?'block':'none';el('who').hidden=!b;el('nick').required=b;el('pass').minLength=b?8:1;el('pass').autocomplete=b?'new-password':'current-password';el('title').textContent=b?'注册教师账号':'教师登录';el('toggle').textContent=b?'已有账号，登录':'注册教师账号';el('send').textContent=b?'注册':'登录';el('notice').textContent=b?'请使用至少 8 位密码。当前仅支持项目成员邮箱验证，其他教师注册待开放。':''}
+function mode(b){signup=b;el('who').style.display=b?'block':'none';el('who').hidden=!b;el('nick').required=b;el('pass').minLength=b?8:1;el('pass').autocomplete=b?'new-password':'current-password';el('title').textContent=b?'注册教师账号':'教师登录';el('toggle').textContent=b?'已有账号，登录':'注册教师账号';el('send').textContent=b?'注册':'登录';el('notice').textContent=b?'账号用 4–30 位英文字母、数字或下划线，密码至少 8 位。无需邮箱，请记好账号与密码。':''}
 el('toggle').onclick=()=>mode(!signup)
 auth.onclose=()=>{el('pass').value='';if(!user&&!['after','home',''].includes(location.hash.slice(1)))location.hash='home'}
 el('login').onsubmit=async e=>{
-e.preventDefault();const credentials={email:el('mail').value.trim(),password:el('pass').value}
+e.preventDefault();const loginName=el('mail').value.trim().toLowerCase()
+const teacher=/^[a-z0-9_]{4,30}$/.test(loginName)
+if(!teacher&&(signup||!loginName.includes('@'))){el('notice').textContent='请输入 4–30 位英文字母、数字或下划线。';return}
+const credentials={email:teacher?loginName+'@teachers.doublelee.cn':loginName,password:el('pass').value}
 if(signup&&!el('nick').value.trim())return
 el('send').disabled=true;el('notice').textContent='请稍候…'
 try{
 const {data,error}=signup?await db.auth.signUp({...credentials,options:{data:{teacher_name:el('nick').value.trim()},emailRedirectTo:'https://doublelee.cn/'}}):await db.auth.signInWithPassword(credentials)
-if(error){el('notice').textContent=error.status===429?'操作频繁，请稍后重试。':signup?'未完成注册。请确认邮箱能接收验证邮件，已有账号请登录。':'登录失败，请检查账号、密码和邮箱验证状态。';return}
-if(!data.session){mode(false);el('notice').textContent='新用户请查收验证邮件，验证后再登录。已有账号可直接登录。';return}
+if(error){el('notice').textContent=error.status===429?'操作频繁，请稍后重试。':signup?'该账号可能已被使用，请更换账号或直接登录。':'请检查账号与密码。管理员请先接受邀请。';return}
+if(!data.session){mode(false);el('notice').textContent='注册没有完成，请换一个账号或稍后再试。';return}
 user=data.user;auth.close();location.hash=target;refresh()
 }finally{el('send').disabled=false}}
 function clearView(){el('view').hidden=true;document.querySelector('iframe').src='about:blank';if(url)URL.revokeObjectURL(url);url=''}
@@ -29,7 +33,8 @@ const token=++turn;clearView()
 const {data}=await db.auth.getSession()
 if(token!==turn)return
 user=data.session?.user;admin=false
-if(user){const r=await db.rpc('rover_visit');if(token!==turn)return;admin=r.data===true}
+if(user){const r=await db.rpc('rover_visit');if(token!==turn)return;admin=r.data===true
+if(admin&&(isInvite||user.invited_at&&!user.user_metadata.password_ready)&&!el('passwordBox').open)el('passwordBox').showModal()}
 el('account').innerHTML=user?(admin?'<a href="#admin">管理后台</a>':'')+'<small>'+esc(user.user_metadata.teacher_name||'教师')+'</small><button onclick="logout()">退出</button>':'<button onclick="sign()">教师登录</button>'
 render()}
 const button=(t,d)=>'<a class="link" href="#'+d+'">'+t+' ↗</a>'
@@ -66,7 +71,7 @@ let line=r=>'<small>'+esc(r.teacher)+' · '+date(r.posted)+'</small><p>'+esc(r.c
 box.innerHTML=form(null)+(data.length?'':'<p>本课还没有留言。</p>')+data.filter(r=>!r.topic).map(r=>'<div class="post">'+(r.done?'✓ 已解决　':'')+line(r)+data.filter(a=>a.topic===r.num).reverse().map(a=>'<aside>'+line(a)+'</aside>').join('')+'<details><summary>回复</summary>'+form(r.num)+'</details>'+(admin?'<button onclick="board({resolve_id:'+r.num+'})">'+(r.done?'重新打开':'标记已解决')+'</button>':'')+'</div>').join('')}
 async function people(){
 let id=turn;let {data,error}=await db.rpc('rover_people');if(id!==turn)return
-main.innerHTML=back+'<h2>管理后台 · 教师登录记录</h2><p>每个登录会话记录一次，刷新页面不重复计数。</p>'+button('查看与处理留言','after')+(error?'无法读取记录':data.map(r=>'<div class="box"><b>'+esc(r.teacher||'教师')+'</b>　'+esc(r.mail)+'<p>首次 '+date(r.first_at)+'　最近 '+date(r.last_at)+'　共 '+r.total+' 次</p></div>').join(''))+'<details><summary>更新教师资料</summary><input type="file" multiple onchange="upload(this)"></details>'}
+main.innerHTML=back+'<button style="margin-left:20px" onclick="document.getElementById(&quot;passwordBox&quot;).showModal()">设置管理员密码</button><h2>管理后台 · 教师登录记录</h2><p>每个登录会话记录一次，刷新页面不重复计数。</p>'+button('查看与处理留言','after')+(error?'无法读取记录':data.map(r=>'<div class="box"><b>'+esc(r.teacher||'教师')+'</b>　'+esc(r.mail?.replace(/@teachers[.]doublelee[.]cn$/,''))+'<p>首次 '+date(r.first_at)+'　最近 '+date(r.last_at)+'　共 '+r.total+' 次</p></div>').join(''))+'<details><summary>更新教师资料</summary><input type="file" multiple onchange="upload(this)"></details>'}
 async function upload(input){for(let f of input.files){if(!['class.html','prep.html','plan.pdf'].includes(f.name))continue;let {error}=await db.storage.from('rover-private').upload(f.name,f,{upsert:true});alert(f.name+(error?' 上传失败':' 已保存'))}}
 window.onhashchange=()=>{render();scrollTo(0,0)}
 db.auth.onAuthStateChange(e=>{if(e==='SIGNED_OUT'){clearView();location.replace('/')}if(e==='SIGNED_IN'&&!user)setTimeout(refresh,0)})
