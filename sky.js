@@ -1,18 +1,38 @@
-(()=>{
-const c=document.getElementById('sky'),g=c.getContext('2d')
-let seed=89,rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
-const grid=Float32Array.from({length:65536},rand)
-function noise(x,y){let a=Math.floor(x),b=Math.floor(y),u=x-a,v=y-b;u=u*u*(3-2*u);v=v*v*(3-2*v);let at=(i,j)=>grid[(i&255)+256*(j&255)]
-return (at(a,b)*(1-u)+at(a+1,b)*u)*(1-v)+(at(a,b+1)*(1-u)+at(a+1,b+1)*u)*v}
-function clouds(x,y){let a=0,k=.56;for(let n=0;n<7;n++){a+=k*noise(x,y);x=x*2.07+23;y=y*2.03;k*=.51}return a}
-function paint(){let w=c.width=Math.min(innerWidth*1.35,2200)|0,h=c.height=Math.min(innerHeight*1.35,1500)|0
-let d=document.createElement('canvas'),W=d.width=w>>1,H=d.height=h>>1,t=d.getContext('2d'),im=t.createImageData(W,H)
-for(let j=0,p=0;j<H;j++)for(let i=0;i<W;i++){
-let x=i/W,y=j/H,n=clouds(6*x,5*y),z=y-.65+.56*x+.34*(n-.5),a=clouds(10*x+n,8*y+n),m=Math.exp(-z*z*22)*Math.pow(a,3)*145*(.4+n),r=Math.hypot((x-.54)*w/h,y-2.76)-1.91,b=Math.exp(-Math.abs(r)*35)*(.5+.6*x)
-let col=r<0?[3+b*53,7+b*112,16+b*159]:[3+m*(.38+x*.65)+b*106,6+m*.81+b*181,14+m*1.45+b*216]
-for(let v of col)im.data[p++]=v;im.data[p++]=255}
-t.putImageData(im,0,0);g.drawImage(d,0,0,w,h)
-for(let i=0;i<w*h/270;i++){let x=rand()*w,y=rand()*h,q=rand()**7;if(Math.hypot(x-.54*w,y-2.76*h)<1.91*h)continue;g.fillStyle='rgba(220,237,255,'+(.18+rand()*.78)+')';g.beginPath();g.arc(x,y,.28+q*.95,0,7);g.fill();if(q>.975){let f=g.createRadialGradient(x,y,0,x,y,10);f.addColorStop(0,'#b7deff99');f.addColorStop(1,'#85ccff00');g.fillStyle=f;g.fillRect(x-10,y-10,20,20)}}}
-paint();let id;addEventListener('resize',()=>{clearTimeout(id);id=setTimeout(paint,200)})
-if(!matchMedia('(prefers-reduced-motion: reduce)').matches)c.animate([{transform:'scale(1)'},{transform:'scale(1.035) translateY(-.6%)'}],{duration:36000,iterations:Infinity,direction:'alternate'})
+;(()=>{
+const c=document.querySelector('#sky'),ctx=c.getContext('2d'),motion=matchMedia('(prefers-reduced-motion: reduce)')
+let w,h,dx=0,dy=0,x=0,y=0,layers=[],last=0
+function build(){
+ w=innerWidth;h=innerHeight
+ const d=Math.min(devicePixelRatio,1.6,2100/w)
+ c.width=w*d;c.height=h*d;ctx.setTransform(d,0,0,d,0,0)
+ let seed=75,r=()=>((seed=seed*16807%2147483647)/2147483647)
+ layers=[0,1,2].map(k=>{
+ let a=document.createElement('canvas');a.width=c.width*1.2;a.height=c.height*1.2
+ const g=a.getContext('2d');g.scale(d,d);g.translate(.1*w,.1*h)
+ if(!k){
+ g.fillStyle='#03050b';g.fillRect(-w,-h,w*3,h*3)
+ for(let [u,v,col] of [[.16,.5,'#184860'],[.64,.37,'#33345c'],[.97,.13,'#154051']]){
+ let f=g.createRadialGradient(w*u,h*v,0,w*u,h*v,.47*Math.max(w,h));f.addColorStop(0,col);f.addColorStop(1,'transparent');g.fillStyle=f;g.fillRect(-w,-h,w*3,h*3)}
+ }
+ let m=Math.max(w,h*.76)
+ for(let i=0;i<[340,130,35][k];i++){
+ let t=r()*1.4-.2,b=r()-.5,v=.43-.31*(t-.5)+.087*Math.sin(6*t+1)+b*(i%5?.31:.94)
+ let l=(.018+r()**3*.36)*m*[.34,.82,1.36][k],z=l*(.046+r()*.21)
+ g.save();g.translate(t*w,h*v);g.rotate(Math.atan((-.31+.52*Math.cos(6*t+1))*h/w)+(r()-.5)*.73)
+ let A=[-l*.55,0],B=[l*(r()-.65),-z*.55],C=[l*.45,-z*r()],D=[l*(r()-.32),z*.52],E=[B[0]+l*.08,0]
+ let tint=r()<.45?'159,224,245':'190,182,255'
+ function face(points,alpha){
+ let f=g.createLinearGradient(...points[0],...points[1]);['#040917','#536e9f','rgb('+tint+')','#0e1429','#b5f6ff'].forEach((col,j)=>f.addColorStop([0,.47,.49+r()*.33,.86,1][j],col))
+ g.globalAlpha=alpha;g.fillStyle=f;g.beginPath();for(let p of points)g.lineTo(...p);g.closePath();g.fill();g.strokeStyle='rgba('+tint+',.58)';g.lineWidth=.55;g.stroke()
+ }
+ face([A,B,C,E],.18+r()*.52);face([C,D,E],.2+r()*.47);face([D,A,E],.3)
+ g.globalAlpha=r()*.9;g.strokeStyle='#edffff';g.lineWidth=.8;g.beginPath();g.moveTo(...A);g.lineTo(...B);g.stroke();g.restore()
+ }
+ for(let i=0;i<125;i++){g.fillStyle='#ccf4ff77';let u=r()*w,v=r()*h;g.fillRect(u,v,1,1);if(i%18===0){g.fillRect(u-3,v,7,.7);g.fillRect(u,v-3,.7,7)}}
+ return a})
+ draw(0)
+}
+function draw(t){x+=(dx-x)*.07;y+=(dy-y)*.07;layers.forEach((a,k)=>ctx.drawImage(a,-w*.1+(x*15+Math.sin(t*.00023+k)*8)*k,-h*.1+(y*10+Math.cos(t*.00031+k)*6)*k,w*1.2,h*1.2))}
+function frame(t){if(!motion.matches&&!document.hidden&&document.body.classList.contains('landing')&&t-last>33){draw(t);last=t}requestAnimationFrame(frame)}
+onpointermove=e=>{dx=e.clientX/w-.5;dy=e.clientY/h-.5};addEventListener('resize',build);build();requestAnimationFrame(frame)
 })()
