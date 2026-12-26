@@ -32,7 +32,7 @@ const {data,error}=await db.auth.signInWithPassword(credentials)
 if(error||!data.session){el('notice').textContent='请核对账号和密码。管理员请先接受邀请。';return}
 user=data.user;auth.close();location.hash=target;refresh()
 }catch{el('notice').textContent='网络连接失败，请稍后重试。'}finally{el('send').disabled=false}}
-function clearView(){el('view').hidden=true;document.querySelector('iframe').src='about:blank';if(url)URL.revokeObjectURL(url);url=''}
+function clearView(){let player=el('demo');player.pause();player.removeAttribute('src');player.load();player.hidden=true;el('offline').hidden=true;el('offline').removeAttribute('href');document.querySelector('iframe').hidden=false;el('view').hidden=true;document.querySelector('iframe').src='about:blank';if(url)URL.revokeObjectURL(url);url=''}
 async function logout(){turn++;clearView();main.innerHTML='';await db.auth.signOut({scope:'local'});location.replace('/')}
 async function refresh(){
 const token=++turn;clearView()
@@ -44,24 +44,52 @@ if(admin&&(isInvite||!user.user_metadata.password_ready)&&!el('passwordBox').ope
 el('account').innerHTML=user?(admin?'<a href="#admin">管理后台</a>':'')+'<small>'+esc(user.user_metadata.teacher_name||'教师')+'</small><button onclick="logout()">退出</button>':'<button onclick="sign()">教师登录</button>'
 render()}
 const button=(t,d)=>'<a class="link" href="#'+d+'">'+t+' ↗</a>'
+const assemblyFiles={
+ manual:['assembly.pdf','搭建手册','before'],
+ parts:['parts.pdf','装配爆炸图','before'],
+ model:['model.html','互动爆炸图','during'],
+ demo:['rover.mp4','拆装视频','during']
+}
+const assemblyCards=where=>'<section class="assembly"><h3>星球探测车 V2.0　·　'+(where==='before'?'搭建资料':'课堂演示')+'</h3><div class="choices">'+Object.entries(assemblyFiles).filter(([,f])=>f[2]===where).map(([route,[file,title]])=>'<a href="#'+route+'"><b>'+title+'</b><small>'+({manual:'15 页 · 实拍搭建步骤与接线',parts:'单页 · 可打印部件图',model:'点击高亮 · 拖动旋转与拆装',demo:'8 秒 · 整车展开与合拢'})[route]+'</small></a>').join('')+'</div></section>'
 async function resource(file,save=false){
 let id=turn
 let {data,error}=await db.storage.from('rover-private').download(file)
 if(id!==turn)return
 if(error){if(save)alert('下载失败，请重新登录或稍后重试。');else main.innerHTML=back+'<p>资源暂时无法读取，请确认登录状态后重试。</p>';return}
 if(file==='prep.html'){data=new Blob([patchGuide(await data.text())]);if(id!==turn)return}
-let blob=URL.createObjectURL(data.slice(0,data.size,file.endsWith('.html')?'text/html;charset=utf-8':'application/pdf'))
+const extension=file.split('.').pop()
+const title=Object.values(assemblyFiles).find(f=>f[0]===file)?.[1]||{'class.html':'互动课堂','plan.pdf':'详细教案','prep.html':'教师指引'}[file]
+const mime={html:'text/html;charset=utf-8',pdf:'application/pdf',mp4:'video/mp4'}[extension]
+let blob=URL.createObjectURL(data.slice(0,data.size,mime))
 if(save){let a=document.createElement('a');a.href=blob;a.download='第一课详细教案.pdf';a.click();setTimeout(()=>URL.revokeObjectURL(blob),60000);return}
-url=blob;el('view').hidden=false;el('caption').textContent={'class.html':'互动课堂','plan.pdf':'详细教案','prep.html':'教师指引'}[file];document.querySelector('iframe').src=url}
+url=blob
+el('view').hidden=false
+el('caption').textContent=title
+let link=el('offline')
+if(Object.values(assemblyFiles).some(f=>f[0]===file)){
+ link.href=blob;link.download='星球探测车V2.0-'+title+'.'+extension
+ link.textContent='下载 '+extension.toUpperCase();link.hidden=false
+}
+if(extension==='mp4'){
+ document.querySelector('iframe').hidden=true
+ let video=el('demo');video.hidden=false;video.src=url
+ video.play().catch(()=>{})
+}else document.querySelector('iframe').src=url
+}
 function render(){
 turn++;clearView();let page=location.hash.slice(1)||'home';if(page.startsWith('project=')||page.startsWith('lesson='))page='prep'
 document.body.classList.toggle('landing',page==='home'||!user&&page!=='after');if(page==='home'){main.innerHTML=home;return}
 if(page==='after'){after();return}
 if(!user){main.innerHTML=home;sign(page);return}
-if(page==='before')main.innerHTML=back+'<h2>课前</h2><div class="choices"><a href="#prep">备课</a><a href="#plans">教案</a></div>'
+if(page==='before')main.innerHTML=back+'<h2>课前</h2><div class="choices"><a href="#prep">备课</a><a href="#plans">教案</a></div>'+assemblyCards('before')
 else if(page==='plans')main.innerHTML='<a class="back" href="#before">← 课前</a><h2>教案</h2><div class="choices"><a href="#outline">课程大纲</a><a href="#plan">第一课 <small>基础编程</small></a><div>第二课 <small>待补充</small></div><div>第三课 <small>待补充</small></div></div><button style="margin-top:18px" onclick="resource(&quot;plan.pdf&quot;,true)">下载第一课 PDF</button>'
 else if(page==='outline')main.innerHTML='<a class="back" href="#plans">← 教案</a><section class="box outline">'+outline+'</section>'
-else if(page==='during')main.innerHTML=back+'<h2>课中</h2><div class="teach">'+lessons.map((n,j)=>'<div><b>第 '+(j+1)+' 课　'+n+'</b><small>PPT 待补充</small>'+(j?'<small>互动课堂待补充</small>':'<a href="#class">进入互动课堂</a>')+'</div>').join('')+'</div>'
+else if(page==='during')main.innerHTML=back+'<h2>课中</h2>'+assemblyCards('during')+'<div class="teach">'+lessons.map((n,j)=>'<div><b>第 '+(j+1)+' 课　'+n+'</b><small>PPT 待补充</small>'+(j?'<small>互动课堂待补充</small>':'<a href="#class">进入互动课堂</a>')+'</div>').join('')+'</div>'
+else if(Object.hasOwn(assemblyFiles,page)){
+ const [file,title,parent]=assemblyFiles[page];fromPage=parent
+ main.innerHTML='<a class="back" href="#'+parent+'">← 返回课程</a><p>正在加载'+title+'…</p>'
+ resource(file)
+}
 else if(['class','plan','prep'].includes(page)){fromPage=page==='class'?'during':page==='plan'?'plans':'before';main.innerHTML=back+'<p>正在加载课程资料…</p>';resource(page==='plan'?'plan.pdf':page+'.html')}
 else if(page==='admin'&&admin)people()
 else location.hash='home'}
@@ -80,8 +108,21 @@ let line=r=>'<small>'+esc(r.teacher)+' · '+date(r.posted)+'</small><p>'+esc(r.c
 box.innerHTML=form(null)+(data.length?'':'<p>本课还没有留言。</p>')+data.filter(r=>!r.topic).map(r=>'<div class="post">'+(r.done?'✓ 已解决　':'')+line(r)+data.filter(a=>a.topic===r.num).reverse().map(a=>'<aside>'+line(a)+'</aside>').join('')+'<details><summary>回复</summary>'+form(r.num)+'</details>'+(admin?'<button onclick="board({resolve_id:'+r.num+'})">'+(r.done?'重新打开':'标记已解决')+'</button>':'')+'</div>').join('')}
 async function people(){
 let id=turn;let {data,error}=await db.rpc('rover_people');if(id!==turn)return
-main.innerHTML=back+'<button style="margin-left:20px" onclick="document.getElementById(&quot;passwordBox&quot;).showModal()">设置管理员密码</button><h2>管理后台</h2><section id="codes" class="box">读取邀请码…</section><h2>教师登录记录</h2><p>每个登录会话记录一次，刷新页面不重复计数。</p>'+button('查看与处理留言','after')+(error?'无法读取记录':data.map(r=>'<div class="box"><b>'+esc(r.teacher||'教师')+'</b>　'+esc(r.mail.replace('@teachers.doublelee.cn',''))+'<p>首次 '+date(r.first_at)+'　最近 '+date(r.last_at)+'　共 '+r.total+' 次</p></div>').join(''))+'<details><summary>更新教师资料</summary><input type="file" multiple onchange="upload(this)"></details>';codes()}
-async function upload(input){for(let f of input.files){if(!['class.html','prep.html','plan.pdf'].includes(f.name))continue;let {error}=await db.storage.from('rover-private').upload(f.name,f,{upsert:true});alert(f.name+(error?' 上传失败':' 已保存'))}}
+main.innerHTML=back+'<button style="margin-left:20px" onclick="document.getElementById(&quot;passwordBox&quot;).showModal()">设置管理员密码</button><h2>管理后台</h2><section id="codes" class="box">读取邀请码…</section><h2>教师登录记录</h2><p>每个登录会话记录一次，刷新页面不重复计数。</p>'+button('查看与处理留言','after')+(error?'无法读取记录':data.map(r=>'<div class="box"><b>'+esc(r.teacher||'教师')+'</b>　'+esc(r.mail.replace('@teachers.doublelee.cn',''))+'<p>首次 '+date(r.first_at)+'　最近 '+date(r.last_at)+'　共 '+r.total+' 次</p></div>').join(''))+'<details><summary>更新教师资料</summary><input type="file" multiple onchange="upload(this)"><p id="uploadState" role="status"></p></details>';codes()}
+async function upload(input){
+ if(!admin)return
+ let status=el('uploadState'),messages=[]
+ input.disabled=true
+ for(let f of input.files){
+  if(!['class.html','prep.html','plan.pdf',...Object.values(assemblyFiles).map(x=>x[0])].includes(f.name)){messages.push(f.name+' 文件名不匹配');continue}
+  status.textContent=messages.join(' · ')+' 正在上传 '+f.name
+  try{
+   let {error}=await db.storage.from('rover-private').upload(f.name,f,{upsert:true,cacheControl:'60'})
+   messages.push(f.name+(error?' 上传失败 '+error.message:' 已保存'))
+  }catch{messages.push(f.name+' 上传失败')}
+ }
+ status.textContent=messages.join(' · ');input.disabled=false;input.value=''
+}
 window.onhashchange=()=>{render();scrollTo(0,0)}
 db.auth.onAuthStateChange(e=>{if(e==='SIGNED_OUT'){clearView();location.replace('/')}if(e==='SIGNED_IN'&&!user)setTimeout(refresh,0)})
 window.onpageshow=e=>{if(e.persisted)refresh()};refresh()
