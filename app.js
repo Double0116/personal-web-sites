@@ -31,14 +31,14 @@ const {data,error}=await db.auth.signInWithPassword(credentials)
 if(error||!data.session){el('notice').textContent='请核对账号和密码。管理员请先接受邀请。';return}
 user=data.user;auth.close();location.hash=target;refresh()
 }catch{el('notice').textContent='网络连接失败，请稍后重试。'}finally{el('send').disabled=false}}
-function clearView(){el('videoMark').innerHTML='';el('offline').onclick=null;document.querySelector('iframe').onload=null;let player=el('demo');player.pause();player.removeAttribute('src');player.load();player.hidden=true;el('offline').hidden=true;el('offline').removeAttribute('href');document.querySelector('iframe').hidden=false;el('view').hidden=true;document.querySelector('iframe').src='about:blank';if(url)URL.revokeObjectURL(url);url=''}
+function clearView(){el('videoMark').innerHTML='';el('offline').onclick=null;document.querySelector('iframe').onload=null;let player=el('demo');player.pause();player.removeAttribute('src');player.load();player.hidden=true;el('offline').hidden=true;el('offline').removeAttribute('href');document.querySelector('iframe').hidden=false;el('view').hidden=true;const old=document.querySelector('iframe'),fresh=old.cloneNode(false);fresh.removeAttribute('src');old.replaceWith(fresh);if(url)URL.revokeObjectURL(url);url=''}
 async function logout(){turn++;clearView();main.innerHTML='';await db.auth.signOut({scope:'local'});location.replace('/')}
 async function refresh(){
 const token=++turn;clearView()
 const {data}=await db.auth.getSession()
 if(token!==turn)return
 user=data.session?.user;admin=false
-if(user){const r=await db.rpc('rover_visit');if(token!==turn)return;if(r.error){if(r.error.message.includes('Access denied')){alert('账号已停用或尚未获得课程权限，请联系管理员。');return logout()}main.innerHTML=back+'<p>暂时无法检查登录状态，请刷新重试。</p>';return}admin=r.data===true
+if(user){const r=await db.rpc('rover_visit');if(token!==turn)return;if(r.error){if(r.error.message.includes('Access denied')){alert('登录已失效、授权已到期或账号已停用，请联系管理员。');return logout()}main.innerHTML=back+'<p>暂时无法检查登录状态，请刷新重试。</p>';return}lastOK=Date.now();admin=r.data===true
 if(admin&&(isInvite||!user.user_metadata.password_ready)&&!el('passwordBox').open)el('passwordBox').showModal()}
 el('account').innerHTML=user?(admin?'<a href="#admin">管理后台</a>':'')+'<small>'+esc(user.user_metadata.teacher_name||'教师')+'</small><button onclick="logout()">退出</button>':'<button onclick="sign()">教师登录</button>'
 render()}
@@ -55,24 +55,26 @@ let id=turn
 try{
 if(!user||user.id!==approvedFor)return
 const guide=file==='prep.html'||file==='outline'
-if(!await logCourse(file,save?'download':'open')||id!==turn)return
-let {data,error}=await db.storage.from('rover-private').download(guide?'guide-v27.html':file)
+const pdf=file.endsWith('.pdf')
+if(!pdf&&(!await logCourse(file,save?'download':'open')||id!==turn))return
+let {data,error}=pdf?await db.functions.invoke('rover-protect',{body:{doc:file,intent:save?'download':'open'}}):await db.storage.from('rover-private').download(guide?'guide-v27.html':file)
 if(id!==turn)return
-if(error){if(save)alert('下载失败，请重新登录或稍后重试。');else main.innerHTML=back+'<p>资源暂时无法读取，请确认登录状态后重试。</p>';return}
-const mark=stamp()
+if(error||pdf&&(!(data instanceof Blob)||!data.type.startsWith('application/pdf'))){if(save)alert('下载失败，请重新登录或稍后重试。');else main.innerHTML=back+'<p>资源暂时无法读取，请确认登录状态后重试。</p>';return}
+const mark=pdf?null:stamp()
 if(guide){
  const html=await data.text(),tag='<template id="course-outline">',pos=html.lastIndexOf(tag)
  if(id!==turn)return
  if(pos<0)throw Error('guide')
  if(file==='outline'){
-  main.innerHTML='<a class="back" href="#plans">← 教案</a><section class="box outline">'+html.slice(pos+tag.length,html.lastIndexOf('</template>'))+'</section>'+overlay(mark)
+  main.innerHTML='<a class="back" href="#plans">← 教案</a>'+overlay(mark)
+  main.append(safeOutline(html.slice(pos+tag.length,html.lastIndexOf('</template>'))))
   return
  }
  data=new Blob([html.slice(0,pos)])
 }
 const extension=file.split('.').pop()
-if(extension==='pdf')data=await markedPDF(data,mark)
-if(extension==='html')data=new Blob([data,overlay(mark)])
+
+if(extension==='html')data=new Blob([protectedHtml(await data.text(),file,mark)])
 if(id!==turn)return
 const title=Object.values(assemblyFiles).find(f=>f[0]===file)?.[1]||{'class.html':'互动课堂','plan.pdf':'详细教案','prep.html':'教师指引'}[file]
 const mime={html:'text/html;charset=utf-8',pdf:'application/pdf',mp4:'video/mp4'}[extension]
@@ -97,9 +99,8 @@ if(extension==='mp4'){
  video.play().catch(()=>{})
 }else{
  const frame=document.querySelector('iframe')
- if(file==='prep.html')frame.onload=()=>frame.contentDocument?.addEventListener('click',event=>{
- if(event.target.closest?.('a[download]'))logCourse('program','download').catch(()=>{})
- },true)
+ if(extension==='html')frame.setAttribute('sandbox','allow-scripts allow-downloads allow-popups allow-popups-to-escape-sandbox allow-modals')
+ else frame.removeAttribute('sandbox')
  frame.src=url
 }
 }catch{if(id===turn){if(save)alert('暂时无法下载，请稍后重试。');else main.innerHTML=back+'<p>资料加载失败，请刷新重试或联系管理员。</p>'}}
@@ -138,7 +139,7 @@ let line=r=>'<small>'+esc(r.teacher)+' · '+date(r.posted)+'</small><p>'+esc(r.c
 box.innerHTML=form(null)+(data.length?'':'<p>本课还没有留言。</p>')+data.filter(r=>!r.topic).map(r=>'<div class="post">'+(r.done?'✓ 已解决　':'')+line(r)+data.filter(a=>a.topic===r.num).reverse().map(a=>'<aside>'+line(a)+'</aside>').join('')+'<details><summary>回复</summary>'+form(r.num)+'</details>'+(admin?'<button onclick="board({resolve_id:'+r.num+'})">'+(r.done?'重新打开':'标记已解决')+'</button>':'')+'</div>').join('')}
 async function people(){
 let id=turn;let {data,error}=await db.rpc('rover_people');if(id!==turn)return
-main.innerHTML=back+'<button style="margin-left:20px" onclick="document.getElementById(&quot;passwordBox&quot;).showModal()">设置管理员密码</button><h2>管理后台</h2><section id="codes" class="box">读取邀请码…</section><details class="box"><summary>资料访问与下载请求 · 最近 250 条</summary><div id="events"></div></details><h2>教师登录记录</h2><p>每个登录会话记录一次，刷新页面不重复计数。</p>'+button('查看与处理留言','after')+(error?'无法读取记录':data.map(r=>'<div class="box"><b>'+esc(r.teacher||'教师')+'</b>　'+esc(r.mail.replace('@teachers.doublelee.cn',''))+'<p>首次 '+date(r.first_at)+'　最近 '+date(r.last_at)+'　共 '+r.total+' 次</p></div>').join(''))+'<details><summary>更新教师资料</summary><input type="file" multiple onchange="upload(this)"><p id="uploadState" role="status"></p></details>';codes();showHistory()}
+main.innerHTML=back+'<button style="margin-left:20px" onclick="document.getElementById(&quot;passwordBox&quot;).showModal()">设置管理员密码</button><h2>管理后台</h2><section class="box" id="guard">正在检查授权与备份…</section><section id="codes" class="box">读取邀请码…</section><details class="box"><summary>资料访问与下载请求 · 最近 250 条</summary><div id="events"></div></details><h2>教师登录记录</h2><p>每个登录会话记录一次，刷新页面不重复计数。</p>'+button('查看与处理留言','after')+(error?'无法读取记录':data.map(r=>'<div class="box"><b>'+esc(r.teacher||'教师')+'</b>　'+esc(r.mail.replace('@teachers.doublelee.cn',''))+'<p>首次 '+date(r.first_at)+'　最近 '+date(r.last_at)+'　共 '+r.total+' 次</p></div>').join(''))+'<details><summary>更新教师资料</summary><input type="file" multiple onchange="upload(this)"><p id="uploadState" role="status"></p></details>';codes();showHistory()}
 async function upload(input){
  if(!admin)return
  let status=el('uploadState'),messages=[]
@@ -165,9 +166,10 @@ async function codes(op='list',token=null){
  if(error){box.innerHTML='无法读取邀请码。<button onclick="codes()">重试</button>';return}
  box.innerHTML='<div class="line"><h2>教师邀请</h2><button class="solid" data-op="new">生成邀请码</button></div><p>每个邀请码可注册一位教师，7 天内有效。请单独发送给对应教师。</p>'+data.map(r=>{
  let expired=Date.parse(r.expires)<=Date.now(),a=r.uid?'<b>'+esc(r.teacher)+' · '+esc(r.account)+'</b>　'+(r.active?'已注册':'已停用'):!r.active?'已作废':expired?'已过期':'<code>'+esc(r.code)+'</code><button data-op="copy">复制</button><small>有效期至 '+date(r.expires)+'</small>'
- return '<div class="post" data-id="'+esc(r.code)+'">'+a+(r.uid||!expired&&r.active?'<button data-op="'+(r.active?'off':'on')+'">'+(r.uid?r.active?'停用':'启用':'作废')+'</button>':'')+'</div>'
+ return '<div class="post" data-id="'+esc(r.code)+'">'+a+teacherOptions(r)+(r.uid||!expired&&r.active?'<button data-op="'+(r.active?'off':'on')+'">'+(r.uid?r.active?'停用':'启用':'作废')+'</button>':'')+'</div>'
  }).join('')
- box.onclick=async e=>{let op=e.target.dataset.op,t=e.target.parentNode.dataset.id;if(!op)return;if(op==='copy'){try{await navigator.clipboard.writeText(t);e.target.textContent='已复制'}catch{prompt('请复制邀请码',t)}}else codes(op,t)}
+ refreshGuard()
+ box.onclick=async e=>{let op=e.target.dataset.op,t=e.target.parentNode.dataset.id;if(!op)return;if(['expiry','forever','kick'].includes(op))return updateTeacher(e.target,op);if(op==='copy'){try{await navigator.clipboard.writeText(t);e.target.textContent='已复制'}catch{prompt('请复制邀请码',t)}}else codes(op,t)}
 }
 const pwBox=el('passwordBox'),pwForm=el('passwordForm'),pwStatus=el('passwordMsg')
 pwBox.addEventListener('close',()=>{pwForm.reset();pwStatus.textContent=''})

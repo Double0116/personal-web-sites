@@ -20,20 +20,11 @@ function stamp(){
  const c=document.createElement('canvas');c.width=800;c.height=380
  const g=c.getContext('2d');g.translate(400,190);g.rotate(-.34)
  g.fillStyle='#597789';g.font='500 31px sans-serif';g.textAlign='center'
- g.fillText('© doublelee.cn   ·   '+user.id.slice(0,8)+'   ·   '+new Date().toISOString().slice(0,10),0,0)
+ g.fillText('© doublelee.cn   ·   '+user.id.slice(0,8)+'   ·   '+new Date(Date.now()+28800000).toISOString().slice(0,10),0,0)
  return c.toDataURL()
 }
 function overlay(mark){
  return '<div aria-hidden="true" style="position:fixed;inset:0;z-index:2147483646;pointer-events:none;opacity:.16;background:url('+mark+') center/400px 190px repeat;print-color-adjust:exact"></div>'
-}
-async function markedPDF(data,mark){
- const doc=await PDFLib.PDFDocument.load(await data.arrayBuffer())
- const image=await doc.embedPng(mark)
- for(const p of doc.getPages()){
-  const w=p.getWidth(),h=p.getHeight(),size=Math.min(360,w*.8,h*.64)
-  for(const y of [.24,.74])p.drawImage(image,{x:(w-size)/2,y:h*y-size*.2375,width:size,height:size*.475,opacity:.20})
- }
- return new Blob([await doc.save()],{type:'application/pdf'})
 }
 async function showHistory(){
  const box=el('events')
@@ -42,4 +33,85 @@ async function showHistory(){
  if(!box.isConnected)return
  const titles={'prep.html':'教师指引','class.html':'互动课堂','plan.pdf':'第一课教案',outline:'课程大纲','terms-v1':'使用须知 v1',program:'课程程序',...Object.fromEntries(Object.values(assemblyFiles).map(f=>f.slice(0,2)))}
  box.innerHTML=r.error?'暂时无法查询':r.data.map(e=>'<div class="post">'+esc(e.person)+' · '+esc(e.ref)+'　'+esc(({open:'打开',download:'请求下载',terms:'同意'})[e.action])+'　'+esc(titles[e.resource]||e.resource)+'<br><small>'+date(e.at_time)+'</small></div>').join('')||'暂无记录'
+}
+
+const progressKeys=['rover.projects.1','rover.teacher.v2','rover.teacher.usb.v1']
+function protectedHtml(html,file,mark){
+ const saved={}
+ if(file==='prep.html')for(const name of progressKeys){
+  try{saved[name]=localStorage.getItem(name)}catch{}
+ }
+ const policy=`<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' blob:; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; worker-src blob:; base-uri 'none'; form-action 'none'">`
+ const bridge=`<script>(()=>{const data=${JSON.stringify(saved).replaceAll('<','\\u003c')};
+ window.courseProgress={getItem:k=>data[k]??null,setItem:(k,v)=>{data[k]=v;parent.postMessage({course:'progress',k,v},'*')}};
+ const click=HTMLAnchorElement.prototype.click;
+ HTMLAnchorElement.prototype.click=function(){if(this.download)parent.postMessage({course:'program'},'*');return click.call(this)};
+ })()</script>`
+ return '<!doctype html><meta charset="utf-8">'+policy+bridge+html.replace(/^<!doctype html>/i,'').replaceAll('localStorage.', 'window.courseProgress.')+overlay(mark)
+}
+window.addEventListener('message',e=>{
+ if(e.origin!=='null'||e.source!==document.querySelector('iframe').contentWindow||el('view').hidden||!user||el('caption').textContent!=='教师指引')return
+ const {course,k,v}=e.data||{}
+ if(course==='progress'&&progressKeys.includes(k)&&typeof v==='string'&&v.length<500000){
+  try{JSON.parse(v);localStorage.setItem(k,v)}catch{}
+ }
+ if(course==='program')logCourse('program','download').catch(()=>{})
+})
+function safeOutline(source){
+ const t=document.createElement('template');t.innerHTML=source
+ const box=document.createElement('section');box.className='box outline'
+ for(const n of t.content.children){
+  const child=document.createElement(['H2','H3','P','LI'].includes(n.tagName)?n.tagName:'p')
+  child.textContent=n.textContent;box.append(child)
+ }
+ return box
+}
+let checking=false,lastOK=Date.now()
+async function checkSession(){
+ if(!user||checking||admin||document.hidden)return
+ const uid=user.id
+ checking=true
+ try{
+ const {data,error}=await db.rpc('rover_access')
+ if(user?.id!==uid)return
+ if(!error&&data===true){lastOK=Date.now();return}
+ if(!error||Date.now()-lastOK>90000){
+ approvedFor='';clearView();main.innerHTML=''
+ await logout()
+ }
+ }finally{checking=false}
+}
+setInterval(checkSession,30000)
+document.addEventListener('visibilitychange',checkSession)
+async function refreshGuard(){
+ const panel=el('guard')
+ if(!admin||!panel)return
+ const {data,error}=await db.rpc('rover_guard')
+ if(!panel.isConnected)return
+ if(error){panel.textContent='暂时无法获取授权信息';return}
+ const latest=data.backup
+ const alerts=data.alerts||[]
+ panel.innerHTML='<h3>下载提醒 · 最近 7 天</h3><p>同一账号 10 分钟内请求下载 5 次及以上时显示。</p>'+ (alerts.map(r=>'<p style="color:#ffca83">'+esc(r.ref)+'　'+esc(r.n)+' 次 · '+date(r.at_time)+'</p>').join('')||'<small>暂无异常下载提醒</small>')+
+ '<h3>自动备份</h3><p>'+(latest?.summary?.ok?'已校验 · '+date(latest.finished)+'<br>最近资料备份 · '+esc(latest.summary.materials):latest?.finished?'备份失败，请检查后台':latest&&Date.now()-Date.parse(latest.started)<180000?'备份中':'尚无完成记录，请检查后台')+'</p>'
+ for(const row of document.querySelectorAll('[data-uid]')){
+  const until=data.teachers?.[row.dataset.uid]
+  row.querySelector('small').textContent='编号 '+row.dataset.uid.slice(0,8)+' · '+(!until?'长期有效':(Date.parse(until)<=Date.now()?'已过期 · ':'到期 · ')+date(until))
+ }
+}
+setInterval(()=>{if(admin&&!document.hidden&&el('guard')){refreshGuard();showHistory()}},60000)
+function teacherOptions(r){
+ if(!r.uid)return ''
+ return '<div data-uid="'+esc(r.uid)+'"><small></small><div class="line"><input aria-label="授权到期时间" type="datetime-local" style="max-width:240px"><button data-op="expiry">设置到期</button><button data-op="forever">长期有效</button><button data-op="kick">强制退出</button></div></div>'
+}
+async function updateTeacher(b,op){
+ const row=b.closest('[data-uid]'),value=row.querySelector('input').value
+ if(op==='expiry'&&!value){alert('请先选择到期日期和时间。');return}
+ const expiry=op==='expiry'?new Date(value).toISOString():null
+ if(!confirm('确认对 '+row.parentNode.querySelector('b').textContent+' 执行「'+b.textContent+'」'+(expiry?' '+date(expiry):'')+'？'))return
+ b.disabled=true
+ try{
+ const {error}=await db.rpc('rover_guard',{op:op==='forever'?'expiry':op,teacher_id:row.dataset.uid,expiry})
+ if(error)alert('未能更新，请刷新后重试。')
+ else{await refreshGuard();if(op==='kick')alert('旧会话已失效。重新登录后可继续使用。')}
+ }finally{b.disabled=false}
 }
