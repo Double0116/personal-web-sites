@@ -3,8 +3,8 @@ const el=id=>document.getElementById(id),main=el('main'),auth=el('auth'),db=supa
 const esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const lessons=['基础编程','小车 v1.0','小车 v2.0'],missions=[
 ['让夜灯自己开关','光线值低于 60 时显示月亮，达到 60 时清屏。','画三块点阵，分别标上 59、60、61。哪一块会出现月亮？','只有 59。把门槛改成 61 后，60 也会显示月亮。'],
-['纸上障碍赛','车头的超声波探头用回声估计距离。','在纸上画出 19 厘米、20 厘米和没有回声三种情况。哪一种允许小车继续行驶？','只有测到 20 厘米时允许继续。距离太近或没有有效读数都要先停下。'],
-['把车带回黑线','左右两个探头分别观察地面，车轮的速度可以不同。','左探头看到黑线，右探头在白纸上。画出车头该转向哪边、哪个轮子该慢一点。','向左转，左轮慢一点。若前方同时出现近处障碍，应先停车。']]
+['纸上障碍赛','车头的超声波探头用回声估计距离。','在纸上画出 20 厘米、21 厘米和没有回声三种情况。哪一种允许小车继续行驶？','13 号程序仅在这三种情况中的 21 厘米允许继续。20 厘米及以内或没有有效回波都要停下。'],
+['把车带回黑线','车底只有一个感光点。沿黑线左边缘行驶时，左白右黑。','感光点刚偏进黑线，读数变低。画出车头该转向哪边、哪个轮子该慢一点。','向左转，左轮慢一点。若前方同时出现近处障碍，应先停车。']]
 let user,admin=false,signup=false,course=1,fromPage='home',url='',turn=0,target='home'
 const home='<div class="home"><nav class="cards">'+['课前','课中','课后'].map((x,j)=>'<a class="card" href="#'+['before','during','after'][j]+'"><b>'+x+'</b><span>'+['教师备课','课堂教学','教师交流'][j]+'</span></a>').join('')+'</nav></div>'
 const back='<a class="back" href="#home">← 课程首页</a>'
@@ -117,9 +117,9 @@ if(page==='after'){after();return}
 if(!user){main.innerHTML=home;sign(page);return}
 if(page!=='admin'&&approvedFor!==user.id){permission(turn);return}
 if(page==='before')main.innerHTML=back+'<h2>课前</h2><div class="choices"><a href="#prep">教师备课指引</a><a href="#starter">零基础教师指南</a><a href="#ready">开课准备 <small>清单 · 分工 · 评价 · 证书</small></a><a href="#check">实车联调记录</a><a href="#plans">教案</a></div>'+assemblyCards('before')+'<a href="#terms">© doublelee.cn · 教师资料使用须知</a>'
-else if(page==='plans')main.innerHTML='<a class="back" href="#before">← 课前</a><h2>教案</h2><div class="choices"><a href="#outline">课程大纲</a><a href="#plan">第一课 <small>基础编程</small></a><a href="#plan2">第二课 <small>搭建与遇障停车</small></a><a href="#plan3">第三课 <small>巡线与综合任务</small></a></div><button style="margin-top:18px" onclick="resource(&quot;plan.pdf&quot;,true)">下载第一课 PDF</button>'
+else if(page==='plans')main.innerHTML='<a class="back" href="#before">← 课前</a><h2>教案</h2><div class="choices"><a href="#outline">课程大纲</a><a href="#plan">第一课 <small>基础编程</small></a><a href="#plan2">第二课 <small>搭建与遇障停车</small></a><a href="#plan3">第三课 <small>单探头巡线与采样</small></a></div><button style="margin-top:18px" onclick="resource(&quot;plan.pdf&quot;,true)">下载第一课 PDF</button>'
 else if(page==='outline'){main.innerHTML=back+'<p>正在加载课程大纲…</p>';resource('outline')}
-else if(page==='during')main.innerHTML=back+'<h2>课中</h2><a class="back" href="#tools">课堂工具　计时与小组评分</a>'+assemblyCards('during')+'<div class="teach">'+lessons.map((n,j)=>'<div><b>第 '+(j+1)+' 课　'+n+'</b><a href="#slides'+(j+1)+'">课件 PDF</a><a href="#class'+(j?j+1:'')+'">互动课堂</a>'+(j===2?'<small>整车联调待完成，先用网页推演</small>':'')+'</div>').join('')+'</div>'
+else if(page==='during')main.innerHTML=back+'<h2>课中</h2><a class="back" href="#tools">课堂工具　计时与小组评分</a>'+assemblyCards('during')+'<div class="teach">'+lessons.map((n,j)=>'<div><b>第 '+(j+1)+' 课　'+n+'</b><a href="#slides'+(j+1)+'">课件 PDF</a><a href="#class'+(j?j+1:'')+'">互动课堂</a>'+(j===2?'<small>单探头沿边巡线 · 整车待联调，先用网页推演</small>':'')+'</div>').join('')+'</div>'
 else if(Object.hasOwn(assemblyFiles,page)){
  const [file,title,parent]=assemblyFiles[page];fromPage=parent
  main.innerHTML='<a class="back" href="#'+parent+'">← 返回课程</a><p>正在加载'+title+'…</p>'
@@ -130,7 +130,7 @@ else if(page==='admin'&&admin)people()
 else location.hash='home'}
 function after(){
 let [title,tip,q,ans]=missions[course-1]
-main.innerHTML=back+'<h2>课后 · 探索任务</h2><div class="line">'+lessons.map((x,j)=>'<button class="'+(j+1===course?'solid':'')+'" onclick="course='+(j+1)+';after()">第 '+(j+1)+' 课　'+x+'</button>').join('')+'</div><section class="box"><div class="line"><a class="back" href="worksheets/task'+course+'.pdf" download>本课任务单 PDF</a><a class="back" href="worksheets/all.pdf" download>三课合印 PDF</a></div><small>课后复习</small><h2>'+title+'</h2><p>'+tip+'</p><h3>动手试试</h3><p>'+q+'</p><details><summary class="gold">核对答案</summary><p>'+ans+'</p></details></section><section class="box"><h2>教师交流</h2><div id="board">'+(user?'正在读取留言…':'<p>学生免登录即可学习。教师登录后可查看和回复本课留言。</p><button onclick="sign()">教师登录</button>')+'</div></section>'
+main.innerHTML=back+'<h2>课后 · 探索任务</h2><div class="line">'+lessons.map((x,j)=>'<button class="'+(j+1===course?'solid':'')+'" onclick="course='+(j+1)+';after()">第 '+(j+1)+' 课　'+x+'</button>').join('')+'</div><section class="box"><div class="line"><a class="back" href="worksheets/task'+course+'.pdf?v=edge4" download>本课任务单 PDF</a><a class="back" href="worksheets/all.pdf?v=edge4" download>三课合印 PDF</a></div><small>课后复习</small><h2>'+title+'</h2><p>'+tip+'</p><h3>动手试试</h3><p>'+q+'</p><details><summary class="gold">核对答案</summary><p>'+ans+'</p></details></section><section class="box"><h2>教师交流</h2><div id="board">'+(user?'正在读取留言…':'<p>学生免登录即可学习。教师登录后可查看和回复本课留言。</p><button onclick="sign()">教师登录</button>')+'</div></section>'
 if(user)board()}
 const date=t=>new Date(t).toLocaleString('zh-CN')
 const form=n=>'<form onsubmit="post(event,'+n+')"><textarea name="body" required maxlength="1200" placeholder="向教师们分享问题或想法，请勿填写学生个人信息"></textarea><button class="solid">'+(n?'回复':'发表留言')+'</button></form>'
