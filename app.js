@@ -44,12 +44,16 @@ el('account').innerHTML=user?(admin?'<a href="#admin">管理后台</a>':'')+'<sm
 render()}
 const button=(t,d)=>'<a class="link" href="#'+d+'">'+t+' ↗</a>'
 const assemblyFiles={
+ starter:['starter.pdf','零基础教师指南','before'],ready:['ready.pdf','开课准备六页','before'],check:['check.pdf','实车联调记录','before'],
+ plan2:['plan2.pdf','第二课详细教案','plans'],plan3:['plan3.pdf','第三课详细教案','plans'],
+ slides1:['slides1.pdf','第一课课件','during'],slides2:['slides2.pdf','第二课课件','during'],slides3:['slides3.pdf','第三课课件','during'],
+ class2:['class2.html','第二课互动课堂','during'],class3:['class3.html','第三课互动课堂','during'],tools:['tools.html','课堂工具','during'],
  manual:['assembly.pdf','搭建手册','before'],
  parts:['parts.pdf','装配爆炸图','before'],
  model:['model.html','互动爆炸图','during'],
  demo:['rover.mp4','拆装视频','during']
 }
-const assemblyCards=where=>'<section class="assembly"><h3>星球探测车 V2.0　·　'+(where==='before'?'搭建资料':'课堂演示')+'</h3><div class="choices">'+Object.entries(assemblyFiles).filter(([,f])=>f[2]===where).map(([route,[file,title]])=>'<a href="#'+route+'"><b>'+title+'</b><small>'+({manual:'15 页 · 实拍搭建步骤与接线',parts:'单页 · 可打印部件图',model:'点击高亮 · 拖动旋转与拆装',demo:'8 秒 · 整车展开与合拢'})[route]+'</small></a>').join('')+'</div></section>'
+const assemblyCards=where=>'<section class="assembly"><h3>星球探测车 V2.0　·　'+(where==='before'?'搭建资料':'课堂演示')+'</h3><div class="choices">'+Object.entries(assemblyFiles).filter(([k,f])=>['manual','parts','model','demo'].includes(k)&&f[2]===where).map(([route,[file,title]])=>'<a href="#'+route+'"><b>'+title+'</b><small>'+({manual:'15 页 · 实拍搭建步骤与接线',parts:'单页 · 可打印部件图',model:'点击高亮 · 拖动旋转与拆装',demo:'8 秒 · 整车展开与合拢'})[route]+'</small></a>').join('')+'</div></section>'
 async function resource(file,save=false){
 let id=turn
 try{
@@ -79,15 +83,15 @@ if(id!==turn)return
 const title=Object.values(assemblyFiles).find(f=>f[0]===file)?.[1]||{'class.html':'互动课堂','plan.pdf':'详细教案','prep.html':'教师指引'}[file]
 const mime={html:'text/html;charset=utf-8',pdf:'application/pdf',mp4:'video/mp4'}[extension]
 let blob=URL.createObjectURL(data.slice(0,data.size,mime))
-if(save){let a=document.createElement('a');a.href=blob;a.download='第一课详细教案.pdf';a.click();setTimeout(()=>URL.revokeObjectURL(blob),60000);return}
+if(save){let a=document.createElement('a');a.href=blob;a.download=title+'.pdf';a.click();setTimeout(()=>URL.revokeObjectURL(blob),60000);return}
 url=blob
 el('view').hidden=false
 el('caption').textContent=title
 let link=el('offline')
-if(Object.values(assemblyFiles).some(f=>f[0]===file)){
+if(!['class2.html','class3.html','tools.html'].includes(file)&&Object.values(assemblyFiles).some(f=>f[0]===file)){
  link.onclick=async e=>{
   e.preventDefault()
-  try{if(await logCourse(file,'download')&&id===turn){const a=document.createElement('a');a.href=blob;a.download=link.download;a.click()}}
+  try{if(pdf)return await resource(file,true);if(await logCourse(file,'download')&&id===turn){const a=document.createElement('a');a.href=blob;a.download=link.download;a.click()}}
   catch{alert('下载请求失败，请稍后重试。')}
  }
  link.href=blob;link.download='星球探测车V2.0-'+title+'.'+extension
@@ -112,10 +116,10 @@ document.body.classList.toggle('landing',page==='home'||!user&&page!=='after');i
 if(page==='after'){after();return}
 if(!user){main.innerHTML=home;sign(page);return}
 if(page!=='admin'&&approvedFor!==user.id){permission(turn);return}
-if(page==='before')main.innerHTML=back+'<h2>课前</h2><div class="choices"><a href="#prep">备课</a><a href="#plans">教案</a></div>'+assemblyCards('before')+'<a href="#terms">© doublelee.cn · 教师资料使用须知</a>'
-else if(page==='plans')main.innerHTML='<a class="back" href="#before">← 课前</a><h2>教案</h2><div class="choices"><a href="#outline">课程大纲</a><a href="#plan">第一课 <small>基础编程</small></a><div>第二课 <small>待补充</small></div><div>第三课 <small>待补充</small></div></div><button style="margin-top:18px" onclick="resource(&quot;plan.pdf&quot;,true)">下载第一课 PDF</button>'
+if(page==='before')main.innerHTML=back+'<h2>课前</h2><div class="choices"><a href="#prep">教师备课指引</a><a href="#starter">零基础教师指南</a><a href="#ready">开课准备 <small>清单 · 分工 · 评价 · 证书</small></a><a href="#check">实车联调记录</a><a href="#plans">教案</a></div>'+assemblyCards('before')+'<a href="#terms">© doublelee.cn · 教师资料使用须知</a>'
+else if(page==='plans')main.innerHTML='<a class="back" href="#before">← 课前</a><h2>教案</h2><div class="choices"><a href="#outline">课程大纲</a><a href="#plan">第一课 <small>基础编程</small></a><a href="#plan2">第二课 <small>搭建与遇障停车</small></a><a href="#plan3">第三课 <small>巡线与综合任务</small></a></div><button style="margin-top:18px" onclick="resource(&quot;plan.pdf&quot;,true)">下载第一课 PDF</button>'
 else if(page==='outline'){main.innerHTML=back+'<p>正在加载课程大纲…</p>';resource('outline')}
-else if(page==='during')main.innerHTML=back+'<h2>课中</h2>'+assemblyCards('during')+'<div class="teach">'+lessons.map((n,j)=>'<div><b>第 '+(j+1)+' 课　'+n+'</b><small>PPT 待补充</small>'+(j?'<small>互动课堂待补充</small>':'<a href="#class">进入互动课堂</a>')+'</div>').join('')+'</div>'
+else if(page==='during')main.innerHTML=back+'<h2>课中</h2><a class="back" href="#tools">课堂工具　计时与小组评分</a>'+assemblyCards('during')+'<div class="teach">'+lessons.map((n,j)=>'<div><b>第 '+(j+1)+' 课　'+n+'</b><a href="#slides'+(j+1)+'">课件 PDF</a><a href="#class'+(j?j+1:'')+'">互动课堂</a>'+(j===2?'<small>整车联调待完成，先用网页推演</small>':'')+'</div>').join('')+'</div>'
 else if(Object.hasOwn(assemblyFiles,page)){
  const [file,title,parent]=assemblyFiles[page];fromPage=parent
  main.innerHTML='<a class="back" href="#'+parent+'">← 返回课程</a><p>正在加载'+title+'…</p>'
@@ -126,7 +130,7 @@ else if(page==='admin'&&admin)people()
 else location.hash='home'}
 function after(){
 let [title,tip,q,ans]=missions[course-1]
-main.innerHTML=back+'<h2>课后 · 探索任务</h2><div class="line">'+lessons.map((x,j)=>'<button class="'+(j+1===course?'solid':'')+'" onclick="course='+(j+1)+';after()">第 '+(j+1)+' 课　'+x+'</button>').join('')+'</div><section class="box"><small>课后复习</small><h2>'+title+'</h2><p>'+tip+'</p><h3>动手试试</h3><p>'+q+'</p><details><summary class="gold">核对答案</summary><p>'+ans+'</p></details></section><section class="box"><h2>教师交流</h2><div id="board">'+(user?'正在读取留言…':'<p>学生免登录即可学习。教师登录后可查看和回复本课留言。</p><button onclick="sign()">教师登录</button>')+'</div></section>'
+main.innerHTML=back+'<h2>课后 · 探索任务</h2><div class="line">'+lessons.map((x,j)=>'<button class="'+(j+1===course?'solid':'')+'" onclick="course='+(j+1)+';after()">第 '+(j+1)+' 课　'+x+'</button>').join('')+'</div><section class="box"><div class="line"><a class="back" href="worksheets/task'+course+'.pdf" download>本课任务单 PDF</a><a class="back" href="worksheets/all.pdf" download>三课合印 PDF</a></div><small>课后复习</small><h2>'+title+'</h2><p>'+tip+'</p><h3>动手试试</h3><p>'+q+'</p><details><summary class="gold">核对答案</summary><p>'+ans+'</p></details></section><section class="box"><h2>教师交流</h2><div id="board">'+(user?'正在读取留言…':'<p>学生免登录即可学习。教师登录后可查看和回复本课留言。</p><button onclick="sign()">教师登录</button>')+'</div></section>'
 if(user)board()}
 const date=t=>new Date(t).toLocaleString('zh-CN')
 const form=n=>'<form onsubmit="post(event,'+n+')"><textarea name="body" required maxlength="1200" placeholder="向教师们分享问题或想法，请勿填写学生个人信息"></textarea><button class="solid">'+(n?'回复':'发表留言')+'</button></form>'

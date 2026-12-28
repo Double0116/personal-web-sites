@@ -1,7 +1,7 @@
 const useNotice='<h2>教师资料使用须知</h2><p>© doublelee.cn · 星球探测车课程。原创内容由作者保留权利，第三方素材与软件遵循各自许可。</p><p>受邀教师可用于本人备课和课堂展示，可向学生发放指定任务单。请勿分享账号、公开转载或转售教师资料。其他用途请先联系课程管理员。</p><p>为保护资料，页面及 PDF 会显示账号识别码和日期。系统记录教师账号、确认时间、打开的资源和下载请求，仅管理员可查。如需查询或删除记录，请联系管理员。</p>'
 let approvedFor=''
 async function logCourse(file,action){
- const r=await db.rpc('rover_event',{p_file:file,p_action:action})
+ const r=['class2.html','class3.html','tools.html'].includes(file)?await db.rpc('rover_issue',{doc:file,intent:action}):await db.rpc('rover_event',{p_file:file,p_action:action})
  if(r.error)throw r.error
  return r.data
 }
@@ -38,7 +38,7 @@ async function showHistory(){
 const progressKeys=['rover.projects.1','rover.teacher.v2','rover.teacher.usb.v1']
 function protectedHtml(html,file,mark){
  const saved={}
- if(file==='prep.html')for(const name of progressKeys){
+ for(const name of file==='prep.html'?progressKeys:file==='tools.html'?['rover.score.1']:[]){
   try{saved[name]=localStorage.getItem(name)}catch{}
  }
  const policy=`<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' blob:; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; worker-src blob:; base-uri 'none'; form-action 'none'">`
@@ -50,12 +50,12 @@ function protectedHtml(html,file,mark){
  return '<!doctype html><meta charset="utf-8">'+policy+bridge+html.replace(/^<!doctype html>/i,'').replaceAll('localStorage.', 'window.courseProgress.')+overlay(mark)
 }
 window.addEventListener('message',e=>{
- if(e.origin!=='null'||e.source!==document.querySelector('iframe').contentWindow||el('view').hidden||!user||el('caption').textContent!=='教师指引')return
+ if(e.origin!=='null'||e.source!==document.querySelector('iframe').contentWindow||el('view').hidden||!user)return
  const {course,k,v}=e.data||{}
- if(course==='progress'&&progressKeys.includes(k)&&typeof v==='string'&&v.length<500000){
+ if(course==='progress'&&(el('caption').textContent==='教师指引'?progressKeys.includes(k):el('caption').textContent==='课堂工具'&&k==='rover.score.1')&&typeof v==='string'&&v.length<500000){
   try{JSON.parse(v);localStorage.setItem(k,v)}catch{}
  }
- if(course==='program')logCourse('program','download').catch(()=>{})
+ if(course==='program'&&el('caption').textContent==='教师指引')logCourse('program','download').catch(()=>{})
 })
 function safeOutline(source){
  const t=document.createElement('template');t.innerHTML=source
