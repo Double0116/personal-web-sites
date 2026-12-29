@@ -53,8 +53,8 @@ const assemblyFiles={
  model:['model.html','互动爆炸图','during'],
  demo:['rover.mp4','拆装视频','during']
 }
-const assemblyCards=where=>'<section class="assembly"><h3>星球探测车 V2.0　·　'+(where==='before'?'搭建资料':'课堂演示')+'</h3><div class="choices">'+Object.entries(assemblyFiles).filter(([k,f])=>['manual','parts','model','demo'].includes(k)&&f[2]===where).map(([route,[file,title]])=>'<a href="#'+route+'"><b>'+title+'</b><small>'+({manual:'15 页 · 实拍搭建步骤与接线',parts:'单页 · 可打印部件图',model:'点击高亮 · 拖动旋转与拆装',demo:'8 秒 · 整车展开与合拢'})[route]+'</small></a>').join('')+'</div></section>'
-async function resource(file,save=false){
+const assemblyCards=where=>'<section class="assembly"><h3>星球探测车 V2.0　·　'+(where==='before'?'搭建资料':'课堂演示')+'</h3><div class="choices">'+(where==='before'?'<a href="#atlas"><b>积木零件图鉴</b><small>按部位清点 · 放大看实拍</small></a>':'')+Object.entries(assemblyFiles).filter(([k,f])=>['manual','parts','model','demo'].includes(k)&&f[2]===where).map(([route,[file,title]])=>'<a href="#'+route+'"><b>'+title+'</b><small>'+({manual:'实拍搭建步骤与接线',parts:'部件编号与安装位置',model:'点击高亮 · 拖动旋转与拆装',demo:'整车展开与合拢'})[route]+'</small></a>').join('')+'</div></section>'
+async function resource(file,save=false,atlas=false,filename=null){
 let id=turn
 try{
 if(!user||user.id!==approvedFor)return
@@ -76,19 +76,34 @@ if(guide){
  }
  data=new Blob([html.slice(0,pos)])
 }
+if(atlas){
+ const raw=await data.text(),tag='<!--rover-atlas-v1:',pos=raw.lastIndexOf(tag)
+ if(id!==turn)return
+ if(pos<0){
+  main.innerHTML='<a class="back" href="#before">← 返回课前</a><h2>积木零件图鉴</h2><p>新版图鉴尚未同步，可先查看现有装配资料。</p><div class="choices"><a href="#parts">装配爆炸图</a><a href="#model">互动爆炸图</a></div>'
+  return
+ }
+ const encoded=raw.slice(pos+tag.length,raw.indexOf('-->',pos))
+ data=new Blob([Uint8Array.from(atob(encoded),c=>c.charCodeAt(0))])
+}
 const extension=file.split('.').pop()
 
 if(extension==='html')data=new Blob([protectedHtml(await data.text(),file,mark)])
 if(id!==turn)return
-const title=Object.values(assemblyFiles).find(f=>f[0]===file)?.[1]||{'class.html':'互动课堂','plan.pdf':'详细教案','prep.html':'教师指引'}[file]
+const title=atlas?'积木零件图鉴':Object.values(assemblyFiles).find(f=>f[0]===file)?.[1]||{'class.html':'互动课堂','plan.pdf':'详细教案','prep.html':'教师指引'}[file]
 const mime={html:'text/html;charset=utf-8',pdf:'application/pdf',mp4:'video/mp4'}[extension]
 let blob=URL.createObjectURL(data.slice(0,data.size,mime))
-if(save){let a=document.createElement('a');a.href=blob;a.download=title+'.pdf';a.click();setTimeout(()=>URL.revokeObjectURL(blob),60000);return}
+if(save){let a=document.createElement('a');a.href=blob;a.download=(filename||title)+'.pdf';a.click();setTimeout(()=>URL.revokeObjectURL(blob),60000);return}
 url=blob
 el('view').hidden=false
 el('caption').textContent=title
 let link=el('offline')
-if(!['class2.html','class3.html','tools.html'].includes(file)&&Object.values(assemblyFiles).some(f=>f[0]===file)){
+if(atlas){
+ link.href='#parts'
+ link.textContent='下载图鉴及爆炸图 PDF'
+ link.hidden=false
+ link.onclick=e=>{e.preventDefault();resource('parts.pdf',true,false,'积木零件图鉴与装配爆炸图')}
+}else if(!['class2.html','class3.html','tools.html'].includes(file)&&Object.values(assemblyFiles).some(f=>f[0]===file)){
  link.onclick=async e=>{
   e.preventDefault()
   try{if(pdf)return await resource(file,true);if(await logCourse(file,'download')&&id===turn){const a=document.createElement('a');a.href=blob;a.download=link.download;a.click()}}
@@ -120,6 +135,11 @@ if(page==='before')main.innerHTML=back+'<h2>课前</h2><div class="choices"><a h
 else if(page==='plans')main.innerHTML='<a class="back" href="#before">← 课前</a><h2>教案</h2><div class="choices"><a href="#outline">课程大纲</a><a href="#plan">第一课 <small>基础编程</small></a><a href="#plan2">第二课 <small>搭建与遇障停车</small></a><a href="#plan3">第三课 <small>单探头巡线与采样</small></a></div><button style="margin-top:18px" onclick="resource(&quot;plan.pdf&quot;,true)">下载第一课 PDF</button>'
 else if(page==='outline'){main.innerHTML=back+'<p>正在加载课程大纲…</p>';resource('outline')}
 else if(page==='during')main.innerHTML=back+'<h2>课中</h2><a class="back" href="#tools">课堂工具　计时与小组评分</a>'+assemblyCards('during')+'<div class="teach">'+lessons.map((n,j)=>'<div><b>第 '+(j+1)+' 课　'+n+'</b><a href="#slides'+(j+1)+'">课件 PDF</a><a href="#class'+(j?j+1:'')+'">互动课堂</a>'+(j===2?'<small>单探头沿边巡线 · 整车待联调，先用网页推演</small>':'')+'</div>').join('')+'</div>'
+else if(page==='atlas'){
+ fromPage='before'
+ main.innerHTML='<a class="back" href="#before">← 返回课前</a><p>正在读取积木零件图鉴…</p>'
+ resource('model.html',false,true)
+}
 else if(Object.hasOwn(assemblyFiles,page)){
  const [file,title,parent]=assemblyFiles[page];fromPage=parent
  main.innerHTML='<a class="back" href="#'+parent+'">← 返回课程</a><p>正在加载'+title+'…</p>'
@@ -143,12 +163,13 @@ let line=r=>'<small>'+esc(r.teacher)+' · '+date(r.posted)+'</small><p>'+esc(r.c
 box.innerHTML=form(null)+(data.length?'':'<p>本课还没有留言。</p>')+data.filter(r=>!r.topic).map(r=>'<div class="post">'+(r.done?'✓ 已解决　':'')+line(r)+data.filter(a=>a.topic===r.num).reverse().map(a=>'<aside>'+line(a)+'</aside>').join('')+'<details><summary>回复</summary>'+form(r.num)+'</details>'+(admin?'<button onclick="board({resolve_id:'+r.num+'})">'+(r.done?'重新打开':'标记已解决')+'</button>':'')+'</div>').join('')}
 async function people(){
 let id=turn;let {data,error}=await db.rpc('rover_people');if(id!==turn)return
-main.innerHTML=back+'<button style="margin-left:20px" onclick="document.getElementById(&quot;passwordBox&quot;).showModal()">设置管理员密码</button><h2>管理后台</h2><section class="box" id="guard">正在检查授权与备份…</section><section id="codes" class="box">读取邀请码…</section><details class="box"><summary>资料访问与下载请求 · 最近 250 条</summary><div id="events"></div></details><h2>教师登录记录</h2><p>每个登录会话记录一次，刷新页面不重复计数。</p>'+button('查看与处理留言','after')+(error?'无法读取记录':data.map(r=>'<div class="box"><b>'+esc(r.teacher||'教师')+'</b>　'+esc(r.mail.replace('@teachers.doublelee.cn',''))+'<p>首次 '+date(r.first_at)+'　最近 '+date(r.last_at)+'　共 '+r.total+' 次</p></div>').join(''))+'<details><summary>更新教师资料</summary><input type="file" multiple onchange="upload(this)"><p id="uploadState" role="status"></p></details>';codes();showHistory()}
+main.innerHTML=back+'<button style="margin-left:20px" onclick="document.getElementById(&quot;passwordBox&quot;).showModal()">设置管理员密码</button><h2>管理后台</h2><section class="box" id="guard">正在检查授权与备份…</section><section id="codes" class="box">读取邀请码…</section><details class="box"><summary>资料访问与下载请求 · 最近 250 条</summary><div id="events"></div></details><h2>教师登录记录</h2><p>每个登录会话记录一次，刷新页面不重复计数。</p>'+button('查看与处理留言','after')+(error?'无法读取记录':data.map(r=>'<div class="box"><b>'+esc(r.teacher||'教师')+'</b>　'+esc(r.mail.replace('@teachers.doublelee.cn',''))+'<p>首次 '+date(r.first_at)+'　最近 '+date(r.last_at)+'　共 '+r.total+' 次</p></div>').join(''))+'<details><summary>更新教师资料</summary><p>新版图鉴与互动爆炸图共用 model.html，打印版合并在 parts.pdf 中。更新图鉴时请同时选择这两个文件。</p><input type="file" multiple onchange="upload(this)"><p id="uploadState" role="status"></p></details>';codes();showHistory()}
 async function upload(input){
  if(!admin)return
  let status=el('uploadState'),messages=[]
  input.disabled=true
- for(let f of input.files){
+ for(let f of Array.from(input.files).sort((a,b)=>Number(a.name==='model.html')-Number(b.name==='model.html'))){
+  if(f.name==='model.html'&&messages.some(m=>m.startsWith('parts.pdf 上传失败'))){messages.push('打印版上传失败，暂缓更新图鉴');continue}
   if(!['class.html','guide-v27.html','plan.pdf',...Object.values(assemblyFiles).map(x=>x[0])].includes(f.name)){messages.push(f.name+' 文件名不匹配');continue}
   status.textContent=messages.join(' · ')+' 正在上传 '+f.name
   try{
